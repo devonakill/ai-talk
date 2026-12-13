@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Двое говорят — два ИИ ведут беседу</title>
+<meta name="description" content="Два ИИ-собеседника разговаривают друг с другом на выбранную тему. Работает на моделях Pollinations, каждый платит своими Pollen.">
+<style>
+  :root{
+    --bg:#0b0d12; --panel:#141821; --panel2:#1b2130; --line:#2a3346;
+    --text:#e8ecf5; --muted:#8d9ab3; --a:#5ee0a0; --b:#7aa8ff; --accent:#ffcc66;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font:16px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif;
+    background:radial-gradient(1200px 600px at 20% -10%,#1a2440 0%,var(--bg) 55%);
+    color:var(--text); min-height:100vh;
+  }
+  header{padding:28px 20px 8px; text-align:center}
+  h1{margin:0; font-size:26px; letter-spacing:.4px}
+  header p{margin:8px 0 0; color:var(--muted); font-size:14px}
+  main{max-width:1000px; margin:0 auto; padding:18px 20px 60px}
+  .setup{
+    background:var(--panel); border:1px solid var(--line); border-radius:14px;
+    padding:16px; margin-bottom:18px;
+  }
+  .row{display:flex; gap:12px; flex-wrap:wrap}
+  .row > *{flex:1 1 220px}
+  label{display:block; font-size:12px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); margin-bottom:6px}
+  input,select,textarea{
+    width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--line);
+    background:var(--panel2); color:var(--text); font:inherit; font-size:14px;
+  }
+  input:focus,select:focus{outline:2px solid #3a4a6b; outline-offset:1px}
+  .btns{display:flex; gap:10px; margin-top:14px; flex-wrap:wrap}
+  button{
+    padding:11px 18px; border-radius:10px; border:1px solid var(--line); cursor:pointer;
+    background:var(--panel2); color:var(--text); font:inherit; font-weight:600; font-size:14px;
+    transition:transform .08s ease, background .15s ease;
+  }
+  button:hover{background:#232b3d}
+  button:active{transform:translateY(1px)}
+  button.primary{background:linear-gradient(180deg,#2f6bd8,#2557b0); border-color:#3d78e0}
+  button:disabled{opacity:.5; cursor:not-allowed}
+  .hint{color:var(--muted); font-size:13px; margin-top:8px}
+  .hint a{color:#8fb4ff}
+  .stage{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+  @media (max-width:760px){.stage{grid-template-columns:1fr}}
+  .card{
+    background:var(--panel); border:1px solid var(--line); border-radius:14px;
+    padding:14px; display:flex; flex-direction:column; min-height:320px;
+  }
+  .card h2{margin:0 0 4px; font-size:16px; display:flex; align-items:center; gap:8px}
+  .dot{width:9px; height:9px; border-radius:50%}
+  .a .dot{background:var(--a)} .b .dot{background:var(--b)}
+  .role{color:var(--muted); font-size:12px; margin-bottom:10px}
+  .talk{flex:1; overflow-y:auto; max-height:420px; display:flex; flex-direction:column; gap:10px; padding-right:4px}
+  .msg{background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:10px 12px; font-size:14.5px; white-space:pre-wrap}
+  .a .msg{border-left:3px solid var(--a)} .b .msg{border-left:3px solid var(--b)}
+  .msg.you{border-left-color:var(--accent); color:#f2e3bd}
+  .empty{color:var(--muted); font-size:14px; font-style:italic}
+  .status{text-align:center; color:var(--muted); font-size:13px; margin:14px 0 0; min-height:20px}
+  .error{color:#ff8f8f}
+  footer{color:var(--muted); font-size:12px; text-align:center; padding:0 20px 30px}
+  .typing::after{content:"…"; animation:dots 1.2s steps(4,end) infinite}
+  @keyframes dots{0%{opacity:.2}50%{opacity:1}100%{opacity:.2}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Двое говорят</h1>
+  <p>Два ИИ беседуют друг с другом, пока не выдохнутся. Тему и характеры задаёшь ты.</p>
+</header>
+
+<main>
+  <section class="setup">
+    <div class="row">
+      <div style="flex:2 1 340px">
+        <label for="topic">Тема разговора</label>
+        <input id="topic" value="Стоит ли заводить кота в маленькой квартире" maxlength="200">
+      </div>
+      <div>
+        <label for="turns">Реплик от каждой стороны</label>
+        <select id="turns">
+          <option>3</option><option selected>5</option><option>8</option><option>12</option>
+        </select>
+      </div>
+      <div>
+        <label for="model">Модель</label>
+        <select id="model">
+          <option value="openai/gpt-5.4-nano">gpt-5.4-nano (дешёвая)</option>
+          <option value="openai/gpt-5.2">gpt-5.2 (умнее)</option>
+          <option value="mistral/mistral-large">mistral-large</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:12px">
+      <div>
+        <label for="nameA">Первый собеседник</label>
+        <input id="nameA" value="Мира" maxlength="30">
+        <input id="roleA" style="margin-top:8px" value="оптимист, любит спорить и всё пробовать" maxlength="160">
+      </div>
+      <div>
+        <label for="nameB">Второй собеседник</label>
+        <input id="nameB" value="Гоша" maxlength="30">
+        <input id="roleB" style="margin-top:8px" value="скептик, говорит сухо и по делу" maxlength="160">
+      </div>
+    </div>
+
+    <div style="margin-top:14px">
+      <label for="key">Твой ключ Pollinations</label>
+      <input id="key" type="password" placeholder="sk_…" autocomplete="off">
+      <div class="hint">
+        Ключ остаётся в этом браузере и уходит только на gen.pollinations.ai — каждый платит своими Pollen.
+        Взять свой: <a href="https://enter.pollinations.ai/keys" target="_blank" rel="noopener">enter.pollinations.ai/keys</a>.
+      </div>
+    </div>
+
+    <div class="btns">
+      <button class="primary" id="start">Начать разговор</button>
+      <button id="stop" disabled>Остановить</button>
+      <button id="copy">Скопировать стенограмму</button>
+    </div>
+    <p class="status" id="status"></p>
+  </section>
+
+  <section class="stage">
+    <div class="card a">
+      <h2><span class="dot"></span><span id="titleA">Мира</span></h2>
+      <div class="role" id="subA">оптимист</div>
+      <div class="talk" id="talkA"><span class="empty">Пока молчит.</span></div>
+    </div>
+    <div class="card b">
+      <h2><span class="dot"></span><span id="titleB">Гоша</span></h2>
+      <div class="role" id="subB">скептик</div>
+      <div class="talk" id="talkB"><span class="empty">Пока молчит.</span></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Работает на <a style="color:#8fb4ff" href="https://pollinations.ai" target="_blank" rel="noopener">Pollinations</a>.
+  Ключ хранится только в твоём браузере и никуда больше не отправляется.
+</footer>
+
+<script>
+const API = "https://gen.pollinations.ai/v1/chat/completions";
+const $ = (id) => document.getElementById(id);
+const KEY_STORE = "ai-talk-key";
+
+let running = false;
+let abort = false;
+let transcript = [];
+
+$("key").value = localStorage.getItem(KEY_STORE) || "";
+$("key").addEventListener("change", () => localStorage.setItem(KEY_STORE, $("key").value.trim()));
+
+$("nameA").addEventListener("input", () => { $("titleA").textContent = $("nameA").value || "Первый"; });
+$("nameB").addEventListener("input", () => { $("titleB").textContent = $("nameB").value || "Второй"; });
+$("roleA").addEventListener("input", () => { $("subA").textContent = $("roleA").value || "—"; });
+$("roleB").addEventListener("input", () => { $("subB").textContent = $("roleB").value || "—"; });
+
+$("start").addEventListener("click", run);
+$("stop").addEventListener("click", () => { abort = true; setStatus("Останавливаюсь…"); });
+$("copy").addEventListener("click", async () => {
+  if (!transcript.length) return setStatus("Стенограмма пока пуста.");
+  try {
+    await navigator.clipboard.writeText(transcript.join("\n"));
+    setStatus("Стенограмма скопирована.");
+  } catch { setStatus("Браузер не дал скопировать."); }
+});
+
+function setStatus(text, isError) {
+  const el = $("status");
+  el.textContent = text || "";
+  el.className = "status" + (isError ? " error" : "");
+}
+
+function clearTalks() {
+  for (const side of ["A", "B"]) {
+    const box = $("talk" + side);
+    box.innerHTML = '<span class="empty">Пока молчит.</span>';
+  }
+}
+
+function addMessage(side, who, text) {
+  const box = $("talk" + side);
+  const empty = box.querySelector(".empty");
+  if (empty) empty.remove();
+  const div = document.createElement("div");
+  div.className = "msg" + (who === "you" ? " you" : "");
+  div.textContent = text;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function systemPrompt(name, role, other, topic) {
+  return `Ты ${name}. Твой характер: ${role}. Ты ведёшь живой разговор с ${other} на тему «${topic}». ` +
+    `Отвечай одной-двумя короткими репликами, разговорным языком, без списков и без пояснений от себя. ` +
+    `Не повторяй чужие слова, спорь по существу, задавай встречные вопросы. Пиши только свою реплику.`;
+}
+
+async function ask(name, role, other, topic, history) {
+  const key = $("key").value.trim();
+  const res = await fetch(API, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer " + key
+    },
+    body: JSON.stringify({
+      model: $("model").value,
+      messages: [
+        { role: "system", content: systemPrompt(name, role, other, topic) },
+        ...history
+      ],
+      temperature: 0.9
+    })
+  });
+
+  if (!res.ok) {
+    let detail = "";
+    try { detail = (await res.text()).slice(0, 200); } catch {}
+    throw new Error(`Ответ ${res.status}. ${detail}`);
+  }
+
+  const data = await res.json();
+  const text = data?.choices?.[0]?.message?.content?.trim();
+  if (!text) throw new Error("Модель вернула пустой ответ.");
+  return text;
+}
+
+async function run() {
+  if (running) return;
+  const topic = $("topic").value.trim();
+  const key = $("key").value.trim();
+  if (!topic) return setStatus("Нужна тема разговора.", true);
+  if (!key) return setStatus("Вставь свой ключ Pollinations — без него модель не ответит.", true);
+
+  running = true; abort = false;
+  $("start").disabled = true;
+  $("stop").disabled = false;
+  clearTalks();
+  transcript = [`Тема: ${topic}`, ""];
+  setStatus("Начинаем…");
+
+  const a = { name: $("nameA").value.trim() || "Первый", role: $("roleA").value.trim() || "дружелюбный", side: "A" };
+  const b = { name: $("nameB").value.trim() || "Второй", role: $("roleB").value.trim() || "спокойный", side: "B" };
+  const rounds = Number($("turns").value);
+  const history = [];
+
+  const speakerTurns = [];
+  for (let i = 0; i < rounds; i++) speakerTurns.push(a, b);
+
+  try {
+    for (let i = 0; i < speakerTurns.length; i++) {
+      if (abort) break;
+      const sp = speakerTurns[i];
+      const other = sp === a ? b.name : a.name;
+      setStatus(`${sp.name} думает…`);
+
+      const text = await ask(sp.name, sp.role, other, topic, history);
+      history.push({ role: "assistant", content: `${sp.name}: ${text}` });
+      addMessage(sp.side, sp.name, text);
+      transcript.push(`${sp.name}: ${text}`);
+    }
+    setStatus(abort ? "Разговор остановлен." : "Разговор закончен.");
+  } catch (err) {
+    setStatus("Не вышло: " + err.message, true);
+  } finally {
+    running = false;
+    $("start").disabled = false;
+    $("stop").disabled = true;
+  }
+}
+</script>
+</body>
+</html>

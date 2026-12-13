@@ -1,32 +1,41 @@
 # Двое говорят
 
-Два ИИ-собеседника разговаривают друг с другом на заданную тему. Тему, имена и характеры задаёт пользователь.
+[![Made with pollinations.ai](https://raw.githubusercontent.com/pollinations/pollinations/main/packages/ui/src/brand/badge-made-with.svg)](https://pollinations.ai/?ref=badge)
 
-Приложение работает прямо в браузере, без сборки и без сервера: это один файл `index.html`.
+Two AI characters talk to each other on any topic you give them. You pick the topic, the names and the personalities; they take turns, argue, ask each other questions and play it out.
 
-## Как это работает
+Live app: https://devonakill.github.io/ai-talk/
 
-1. Пользователь вводит тему, имена и характеры двух собеседников.
-2. Вставляет свой ключ Pollinations — каждый платит своими Pollen, ключ хранится только в его браузере.
-3. Приложение по очереди просит модель ответить за каждого собеседника, передавая историю разговора.
-4. Реплики появляются в двух колонках; стенограмму можно скопировать одной кнопкой.
+## How it works
 
-## Модели
+1. The user signs in with Pollinations using the `<polli-connect>` button, so requests are paid from their own Pollen balance, with a spending limit they approve.
+2. The app asks the model for a reply as each character in turn, passing the conversation so far.
+3. Replies appear in two columns; the transcript can be copied with one click.
 
-Запросы идут на `https://gen.pollinations.ai/v1/chat/completions` (OpenAI-совместимый интерфейс).
-Модель выбирается в интерфейсе, по умолчанию `openai/gpt-5.4-nano`.
+## Sign-in
 
-## Запуск
+The app never asks for a pasted API key. It uses the drop-in Pollinations connect element:
 
-Открыть `index.html` в браузере или включить GitHub Pages для репозитория.
+```html
+<script defer src="https://cdn.jsdelivr.net/npm/@pollinations/ui@0.1.0-alpha.20/dist/connect.js"></script>
+<polli-connect budget="2" expiry="7" models="text" permissions="usage"></polli-connect>
+```
 
-Ключ можно получить на https://enter.pollinations.ai/keys.
+The user's scoped key stays in `sessionStorage` and is only used to call `gen.pollinations.ai`.
 
-## Приватность
+## Models
 
-Ключ хранится в `localStorage` браузера пользователя и отправляется только на `gen.pollinations.ai`.
-Никакой аналитики, никаких сторонних скриптов.
+Requests go to `https://gen.pollinations.ai/v1/chat/completions` (OpenAI-compatible).
+The model is chosen in the interface; the default is `openai/gpt-5.4-nano`.
 
-## Лицензия
+## Running locally
 
-MIT.
+Open `index.html` in a browser — no build step, no server, no dependencies.
+
+## Privacy
+
+No analytics, no third-party scripts apart from the Pollinations connect button. Nothing is stored on a server; the conversation lives in the tab.
+
+## License
+
+MIT
